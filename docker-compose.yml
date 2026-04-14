@@ -1,0 +1,61 @@
+# docker-compose.yml
+# Starts two services: the PostgreSQL database and the Node.js API server
+# Run with: docker compose up
+# Everything is configured through the .env file
+
+version: "3.9"
+
+services:
+
+  # -----------------------------------------------------------------------
+  # PostgreSQL database
+  # -----------------------------------------------------------------------
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      # persist the database data between container restarts
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      # expose the DB port so you can connect with a tool like TablePlus or DBeaver
+      - "${DB_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # -----------------------------------------------------------------------
+  # Node.js API server
+  # -----------------------------------------------------------------------
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8080}:8080"
+    environment:
+      NODE_ENV: production
+      PORT: 8080
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+    # wait for postgres to be healthy before starting the api
+    depends_on:
+      db:
+        condition: service_healthy
+    # run migrations then seed then start the server
+    # this means the database is always up to date when the container starts
+    command: >
+      sh -c "node src/migrate.js up && node src/seed.js && node src/index.js"
+
+volumes:
+  postgres_data:

@@ -1,0 +1,20 @@
+# environment variables - never commit this
+.env
+
+# dependencies
+node_modules/
+
+# test coverage reports
+coverage/
+
+# operating system files
+.DS_Store
+Thumbs.db
+
+# IDE files
+.vscode/
+.idea/
+
+# build output
+dist/
+build/
